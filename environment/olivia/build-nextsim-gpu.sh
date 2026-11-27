@@ -11,14 +11,12 @@
 # Extra cmake args can be passed via NEXTSIMDG_CMAKE_ARGS, e.g.
 #   NEXTSIMDG_CMAKE_ARGS="-DDynamicsType=DG1" bash .../build-nextsim-gpu.sh
 #
-# Reproducibility: the clone must be at NEXTSIMDG_COMMIT (no release tag has Kokkos
-# support): branch fix/gpus-on-olivia of github.com/timothyas/nextsimdg, which is
-# upstream develop ce574983 plus the Kokkos fixes for ERA5Atmosphere and testERA5Atm.
-# Set NEXTSIMDG_COMMIT="" to build whatever is checked out.
+# The clone must be at the commit pinned in nextsimdg-commit.sh.
 #
 set -euo pipefail
 
-NEXTSIMDG_COMMIT="${NEXTSIMDG_COMMIT-1c865e6c}"
+# shellcheck source=nextsimdg-commit.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nextsimdg-commit.sh"
 
 : "${NEXTSIMDG_GPU_SIF:?module load nextsimdg-gpu first}"
 : "${NEXTSIMDG_DIR:?module load nextsimdg-gpu first}"
@@ -32,17 +30,7 @@ if [ "${1:-}" = "--clean" ]; then
     rm -rf "$NEXTSIMDG_GPU_BUILD"
 fi
 
-head="$(git -C "$NEXTSIMDG_DIR" rev-parse HEAD)"
-if [ -n "$NEXTSIMDG_COMMIT" ]; then
-    pinned="$(git -C "$NEXTSIMDG_DIR" rev-parse "$NEXTSIMDG_COMMIT^{commit}")"
-    if [ "$head" != "$pinned" ]; then
-        echo "!! $NEXTSIMDG_DIR is at ${head:0:9}, expected pinned $NEXTSIMDG_COMMIT" >&2
-        echo "!!   git -C $NEXTSIMDG_DIR checkout $NEXTSIMDG_COMMIT   (or NEXTSIMDG_COMMIT=\"\" to skip)" >&2
-        exit 1
-    fi
-fi
-echo ">> nextsimdg : $NEXTSIMDG_DIR (${head:0:9}${NEXTSIMDG_COMMIT:+, pinned})"
-git -C "$NEXTSIMDG_DIR" status --short
+check_nextsimdg_commit
 echo ">> build dir : $NEXTSIMDG_GPU_BUILD"
 echo ">> image     : $NEXTSIMDG_GPU_SIF"
 echo ">> jobs      : $JOBS"

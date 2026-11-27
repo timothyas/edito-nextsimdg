@@ -3,13 +3,16 @@
 Agents must follow Sigma2's AI use policy
 [here](https://www.sigma2.no/policy-agentic-ai-tools-hpc-systems).
 
-Planned environments:
+Environments (`module use /cluster/projects/nn2993k/timith/sw/modules` first):
 
-| env | purpose | status |
+| module | purpose | how |
 |---|---|---|
-| `nese` (existing, `$WORK/nese/environment/olivia`) | pre/post-processing, plotting | in use; gaps listed below |
-| `nextsimdg-cpu` | neXtSIM-DG on CPUs (MPI) | not started |
-| `nextsimdg-gpu` | neXtSIM-DG on one GH200 GPU (Kokkos/CUDA) | this directory |
+| `nextsimdg` | pre/post-processing, plotting; build/run neXtSIM-DG on CPUs (serial + OpenMP) | Tykky Python env + NRIS Zen5 modules |
+| `nextsimdg-gpu` | neXtSIM-DG on one GH200 GPU (Kokkos/CUDA) | Apptainer image |
+
+The two modules conflict, so load one at a time. Both compile the same clone,
+`$NEXTSIMDG_DIR`, at the commit pinned in `nextsimdg-commit.sh` (see "Pinned source"
+below), into separate build dirs.
 
 ## GPU Environment: `nextsimdg-gpu`
 
@@ -47,8 +50,9 @@ breakage from upstream `a453e41ea`:
 No release tag has Kokkos. v0.3.1 (2024-07) and earlier are CPU-only, and Kokkos
 entered the build in `0adc1f59` (2024-04-24).
 
-`build-nextsim-gpu.sh` refuses to build if the clone's `HEAD` isn't the pinned commit.
-To move the pin, update `NEXTSIMDG_COMMIT` in the script. For a one-off build of
+`build-nextsim-gpu.sh` and `build-nextsim-cpu.sh` both source `nextsimdg-commit.sh`, and
+refuse to build if the clone's `HEAD` isn't the pinned commit. To move the pin, update
+`NEXTSIMDG_COMMIT` there. For a one-off build of
 whatever is checked out, set `NEXTSIMDG_COMMIT=""`.
 
 Build options: `-DWITH_KOKKOS=ON -DKokkos_ENABLE_CUDA=ON -DWITH_THREADS=ON`
@@ -118,14 +122,81 @@ The image also doubles as a starting point for the EDITO container.
 - **apt `_apt` / sandbox permission errors under `--fakeroot`**: the def sets
   `APT::Sandbox::User "root"` for this.
 
-## `nese` gaps for pre/post-processing (env 1)
+## CPU Environment: `nextsimdg`
 
-`nese` already has numpy, scipy, netCDF4, xarray, dask, zarr, matplotlib, cartopy,
-cmocean, pyproj, shapely, cfgrib/eccodes, and copernicusmarine. It's missing:
+```bash
+module load nextsimdg
+python ...                      # anywhere, including login nodes
+OMP_NUM_THREADS=16 srun "$NEXTSIMDG_CPU_BUILD/nextsim" --config-file config.cfg   # compute node
+```
 
-- `rasterio`, `scikit-image`: used by nextsimdg `run/gebco.py`, `ibcao.py`,
-  `interpolators.py`, `projection.py` (bathymetry / land masks for init files)
-- `cdsapi`: ERA5 forcing
-- `ecmwf-opendata`: ECMWF IFS/ENS open data
-- optional regridding: `xesmf`/`esmpy` or `pyresample`
-- docs only: `sphinx_rtd_theme`, `breathe`, `exhale`
+There are two parts:
+
+- **Python env (everywhere).** A Tykky container built from the portable
+  `environment/environment.yaml` (conda-forge, Python 3.13, no MPI). It has the
+  xarray/dask stack, netCDF4/h5netcdf/zarr, pyproj, shapely, rasterio, scikit-image,
+  cartopy, cmocean, jupyter, regridding (`xesmf` + `esmpy` with the `nompi` ESMF build,
+  and `pyresample`), and data access (`copernicusmarine`, `cdsapi`, `ecmwf-opendata`,
+  `cfgrib`/eccodes). Its `bin/` is prepended last, so its `python` wins.
+- **Model toolchain (compute nodes only).** NRIS Zen5 modules from the 2025b toolchain
+  (the same GCC 14.3.0 / OpenMPI 5.0.8 stack as `nese`): `netCDF-C++4/4.3.1-gompi-2025b`
+  (netCDF 4.9.3), `Boost/1.88.0-GCC-14.3.0`, `Eigen/3.4.0-GCCcore-14.3.0` and
+  `CMake/3.31.8-GCCcore-14.3.0`. None of these exist in the Zen4 login tree, so on a login
+  node the module is Python-only and says so.
+
+The model is built natively, not in a container, as a single **serial + OpenMP** build
+(`-DWITH_THREADS=ON`) in `$NEXTSIMDG_CPU_BUILD` (`build-cpu`). The configure step's Python
+scripts use the Tykky env (`-DPython_EXECUTABLE=$NEXTSIMDG_ENV_PREFIX/bin/python`).
+
+**No MPI build for now.** MPI runs need partition files from `domain_decomp`, which needs
+Zoltan. NRIS's `Zoltan/3.901-foss-2025a` links ParMETIS, whose install is restricted to
+the `dgi` group (licence). `decomp` itself only uses Zoltan's geometric RCB method, so a
+plain Zoltan 3.901 (`--with-parmetis`/`--with-scotch` off, their defaults) would be enough
+if we add MPI later. The model itself doesn't use Zoltan or ParMETIS.
+
+### Build and verification steps (`slurm/`)
+
+| step | script | what it checks |
+|---|---|---|
+| 10 | `sbatch slurm/10-build-nextsimdg-env.slurm [--rebuild]` | Tykky env built, modulefile written |
+| 11 | `sbatch slurm/11-check-nextsimdg-env.slurm` | imports; xESMF and pyresample regrid a lat-lon field to EPSG:3413; `make_init_benchmark.py` runs |
+| 12 | `sbatch slurm/12-build-nextsim-cpu.slurm [--clean]` | serial + OpenMP `nextsim` links |
+| 13 | `sbatch slurm/13-test-nextsim-cpu.slurm` | ctest |
+| 14 | `sbatch slurm/14-run-benchmark-cpu.slurm` | Mehlmann et al. (2021) benchmark with 16 OpenMP threads |
+
+Tykky can't re-solve an existing install, and its wrappers hardcode the install path.
+So after editing `environment.yaml`, step 10 needs `--rebuild`, which deletes the env and
+builds it again in place. To re-render only the modulefile:
+`bash build-nextsimdg-env.sh --modulefile-only`.
+
+Defaults (override by exporting before running):
+
+| var | default |
+|---|---|
+| `NEXTSIMDG_ENV_PREFIX` | `/cluster/projects/nn2993k/timith/sw/nextsimdg` |
+| `NEXTSIMDG_DIR` | `/cluster/projects/nn2993k/timith/nextsimdg` |
+| `NEXTSIMDG_MODULES_ROOT` | `/cluster/projects/nn2993k/timith/sw/modules` |
+| `NEXTSIMDG_HCW_MOD` | `hpc-container-wrapper/0.5.1-CPU` |
+| `NEXTSIMDG_HTTP_PROXY` | `http://10.63.2.48:3128/` |
+
+### Regridding: xESMF and pyresample
+
+Both are included:
+- **xESMF** is the usual choice for xarray-based ocean/climate work. It does
+  conservative, bilinear and nearest remapping between curvilinear grids, handles masks,
+  and works with dask. Use it for ERA5/IFS lat-lon and TOPAZ5 → model grid.
+- **pyresample** (pytroll) is good for satellite swath → grid. **Gotcha for Arctic
+  grids:** pass `reduce_data=False` to `kd_tree.resample_*`. The default pre-crops the
+  source to the target's lon/lat bounding box, which breaks when the target contains
+  the North Pole. In our check, 18,457 of 25,921 points on a 25 km EPSG:3413 grid came
+  back masked without it.
+
+nextsimdg's own `run/interpolators.py` uses scipy + pyproj, which also works here.
+
+### First use: Copernicus Marine and CDS logins
+
+```bash
+module load nextsimdg
+copernicusmarine login        # TOPAZ5 / SI TAC from the MDS
+# ERA5: put your CDS API key in ~/.cdsapirc (see the CDS website)
+```

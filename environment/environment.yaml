@@ -1,0 +1,51 @@
+# `nextsimdg` Python environment: neXtSIM-DG pre/post-processing (forcing and initial
+# conditions from TOPAZ5 / ERA5 / ECMWF IFS, regridding, analysis, plotting). It also
+# provides the Python (numpy + netCDF4) that the model's CMake configure step runs.
+# Portable: no MPI and nothing machine specific. On Olivia it is wrapped with Tykky by
+# environment/olivia/build-nextsimdg-env.sh.
+name: nextsimdg
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.13
+  # arrays and files
+  - numpy
+  - scipy
+  - xarray
+  - pandas
+  - cf_xarray
+  - cftime
+  - netCDF4
+  - h5netcdf
+  - zarr
+  - dask
+  - flox
+  - bottleneck
+  - fsspec
+  # geospatial and regridding
+  - pyproj
+  - shapely
+  - rasterio
+  - scikit-image
+  - cartopy
+  - xesmf
+  - esmpy
+  - esmf=*=nompi_*
+  - pyresample
+  # data access
+  - copernicusmarine
+  - cdsapi
+  - ecmwf-opendata
+  - cfgrib
+  # plotting and notebooks
+  - matplotlib
+  - cmocean
+  - jupyter
+  - ipykernel
+  - ipython
+  # developer
+  - pytest
+  - ruff
+  - pre-commit
+  - pip
