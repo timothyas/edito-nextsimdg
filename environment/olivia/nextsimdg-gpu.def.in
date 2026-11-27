@@ -1,0 +1,89 @@
+Bootstrap: docker
+From: @BASE_IMAGE@
+
+# Template. build-nextsimdg-gpu-env.sh substitutes @...@ and runs
+#   apptainer build --fakeroot <sif> <rendered def>
+# on an aarch64 `accel` node (GH200). Holds only the neXtSIM-DG build/run
+# dependencies; the model itself is compiled from the bind-mounted clone by
+# build-nextsim-gpu.sh, so model edits never need an image rebuild.
+#
+# Kokkos is built here rather than taken from NRIS: nextsimlib is a SHARED library,
+# and NRIS's Kokkos/4.7.01-GCC-14.3.0-CUDA-12.9.1 is static and non-PIC.
+# Eigen 3.4.1 replaces Ubuntu's libeigen3-dev (3.4.0), whose GPU half-precision
+# PacketMath.h fails under nvcc 12.9 ("expression must have integral or unscoped
+# enum type"). Eigen 5.0.0 also fails on nextsim's ModelArraySlice.hpp.
+
+%environment
+    export CMAKE_PREFIX_PATH=/opt/kokkos:/opt/eigen
+    export PATH=/opt/kokkos/bin:$PATH
+    export OMP_PROC_BIND=spread
+    export OMP_PLACES=threads
+
+%post
+    set -eu
+    export http_proxy="@HTTP_PROXY@" https_proxy="@HTTP_PROXY@"
+    export DEBIAN_FRONTEND=noninteractive
+    # apt drops to the _apt user for downloads, which fails under --fakeroot.
+    echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-fakeroot-sandbox
+
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        build-essential ca-certificates cmake git pkg-config wget \
+        libnetcdf-dev libnetcdf-c++4-dev netcdf-bin \
+        libboost-log-dev libboost-program-options-dev \
+        python3 python3-numpy python3-netcdf4
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+    cd /tmp
+    EIGEN_VERSION=@EIGEN_VERSION@
+    wget -q "https://gitlab.com/libeigen/eigen/-/archive/${EIGEN_VERSION}/eigen-${EIGEN_VERSION}.tar.gz" -O eigen.tar.gz
+    echo "@EIGEN_SHA256@  eigen.tar.gz" | sha256sum -c -
+    tar xf eigen.tar.gz
+    cmake -S "eigen-${EIGEN_VERSION}" -B eigen-build -DCMAKE_INSTALL_PREFIX=/opt/eigen \
+        -DBUILD_TESTING=OFF -DEIGEN_BUILD_DOC=OFF
+    cmake --install eigen-build
+    rm -rf /tmp/eigen*
+
+    KOKKOS_VERSION=@KOKKOS_VERSION@
+    wget -q "https://github.com/kokkos/kokkos/archive/refs/tags/${KOKKOS_VERSION}.tar.gz" -O kokkos.tar.gz
+    echo "@KOKKOS_SHA256@  kokkos.tar.gz" | sha256sum -c -
+    tar xf kokkos.tar.gz
+    cmake -S "kokkos-${KOKKOS_VERSION}" -B kokkos-build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/opt/kokkos \
+        -DCMAKE_CXX_COMPILER="/tmp/kokkos-${KOKKOS_VERSION}/bin/nvcc_wrapper" \
+        -DCMAKE_CXX_STANDARD=17 \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DKokkos_ENABLE_SERIAL=ON \
+        -DKokkos_ENABLE_OPENMP=ON \
+        -DKokkos_ENABLE_CUDA=ON \
+        -DKokkos_ARCH_HOPPER90=ON \
+        -DKokkos_ARCH_ARMV9_GRACE=ON
+    cmake --build kokkos-build -j "$(nproc)"
+    cmake --install kokkos-build
+    rm -rf /tmp/kokkos*
+
+%test
+    set -eu
+    nvcc --version | tail -1
+    pkg-config --exists netcdf-cxx4 && echo "netcdf-cxx4 $(pkg-config --modversion netcdf-cxx4)"
+    python3 -c "import numpy, netCDF4; print('numpy', numpy.__version__, 'netCDF4', netCDF4.__version__)"
+    grep -E 'set\(PACKAGE_VERSION "@EIGEN_VERSION@"\)' /opt/eigen/share/eigen3/cmake/Eigen3ConfigVersion.cmake
+    test ! -d /usr/include/eigen3
+    test -x /opt/kokkos/bin/nvcc_wrapper
+    kokkos_config=$(find /opt/kokkos -name KokkosConfigCommon.cmake | head -1)
+    grep -E 'set\(Kokkos_DEVICES .*CUDA' "$kokkos_config"
+    grep -E 'set\(Kokkos_ARCH .*HOPPER90' "$kokkos_config"
+    echo "nextsimdg-gpu %test OK"
+
+%labels
+    org.nextsimdg.env      nextsimdg-gpu
+    org.nextsimdg.base     @BASE_IMAGE@
+    org.nextsimdg.kokkos   @KOKKOS_VERSION@
+    org.nextsimdg.eigen    @EIGEN_VERSION@
+    org.nextsimdg.built    @VERSION@
+
+%help
+    neXtSIM-DG GPU build/run environment for Olivia GH200 nodes: CUDA, Kokkos
+    (CUDA+OpenMP, Hopper, PIC), netcdf-cxx4, Boost, Eigen 3.4.1, Python numpy+netCDF4.
