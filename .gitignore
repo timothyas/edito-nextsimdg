@@ -1,4 +1,5 @@
 environment/olivia/slurm/logs/*
+**/logs/*
 
 # Data
 *.zarr

@@ -1,0 +1,26 @@
+# neXtSIM-DG 25 km NH run forced by ERA5 + TOPAZ4, after upstream run/config_june23.cfg.
+# @...@ placeholders are filled in by slurm/run-nextsim.sh.
+[model]
+init_file = @INIT_FILE@
+start = @START@T00:00:00Z
+stop = @STOP@T00:00:00Z
+time_step = P0-0T00:15:00
+
+[Modules]
+DiagnosticOutputModule = Nextsim::ConfigOutput
+DynamicsModule = Nextsim::BBMDynamics
+IceThermodynamicsModule = Nextsim::ThermoWinton
+AtmosphereBoundaryModule = Nextsim::ERA5Atmosphere
+OceanBoundaryModule = Nextsim::TOPAZOcean
+
+[ConfigOutput]
+period = P0-1T00:00:00
+start = @START@T00:00:00Z
+field_names = hice,cice,hsnow,tsurf,u,v
+filename = era5_topaz4.diagnostic.nc
+
+[ERA5Atmosphere]
+file = @ERA5_FILE@
+
+[TOPAZOcean]
+file = @TOPAZ4_FILE@
