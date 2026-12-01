@@ -11,6 +11,17 @@ When running on Olivia HPC machine (environment variable $nickname="olivia"):
 - Do not run heavy commands on the login nodes
 - There is no `conda run`/`conda activate`: the env is a Tykky
   container
+- Read `environment/olivia/README.md` (especially "Olivia specifics") before
+  submitting jobs: partitions, the devel QOS, and x86_64 vs aarch64 nodes
+- Compute nodes cannot see Claude's `/tmp` scratchpad. Put files that jobs read
+  or write under `${PROJECTWORK}`
+- `$WORK/nextsimdg` is the model clone that every build compiles. Do not change
+  its checked-out branch. Build other commits into a separate `build-*` directory,
+  and make sure the user does not switch branches while a build is running
+
+## Model Rules
+
+- Follow the "Model notes" in `README.md`
 
 ## Software Rules
 
