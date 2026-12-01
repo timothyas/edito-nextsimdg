@@ -9,7 +9,7 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=32G
 #SBATCH --export=NONE
-#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/slurm/logs/%x-%j.out
+#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/slurm/logs/%x-%j.out
 #
 # CPU step 14: the Mehlmann et al. (2021) benchmark with the serial + OpenMP build.
 # The init file is generated in $NEXTSIMDG_DIR/run at configure time (step 12).

@@ -10,7 +10,7 @@
 #SBATCH --mem=64G
 #SBATCH --gpus-per-node=1
 #SBATCH --export=NONE
-#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/slurm/logs/%x-%j.out
+#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/slurm/logs/%x-%j.out
 #
 # Verification step 4: run the Mehlmann et al. (2021) benchmark (run/config_benchmark.cfg)
 # on one GH200. The init file is generated in $NEXTSIMDG_DIR/run at configure time (step 2).

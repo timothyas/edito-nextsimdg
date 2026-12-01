@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --export=NONE
-#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsim/era5-topaz4-25km/slurm/logs/%x-%j.out
+#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsimdg/era5-topaz4-25km/slurm/logs/%x-%j.out
 #
 # JupyterLab on a compute node with the nextsimdg env. The log prints the SSH tunnel and
 # the URL (with token) to open locally.
@@ -24,5 +24,5 @@ cat <<MSG
      ssh -N -L $port:$node:$port $USER@olivia.sigma2.no
    then open http://127.0.0.1:$port/lab (your Jupyter password, or the ?token= URL printed below).
 MSG
-cd /cluster/projects/nn2993k/timith/edito-nextsim/era5-topaz4-25km
+cd /cluster/projects/nn2993k/timith/edito-nextsimdg/era5-topaz4-25km
 jupyter lab --no-browser --ip="$node" --port="$port"

@@ -9,7 +9,7 @@
 #SBATCH --cpus-per-task=64
 #SBATCH --mem=64G
 #SBATCH --export=NONE
-#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/slurm/logs/%x-%j.out
+#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/slurm/logs/%x-%j.out
 #
 # CPU step 12: build neXtSIM-DG (serial + OpenMP).
 # Pass --clean to wipe the build dirs first:  sbatch 12-build-nextsim-cpu.slurm --clean
@@ -20,4 +20,4 @@ module load nextsimdg
 # --export=NONE keeps the login shell out of the job, but Slurm then also hands srun
 # steps an empty environment (no PATH, no NEXTSIMDG_*). Pass the job env on to srun.
 export SLURM_EXPORT_ENV=ALL
-bash /cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/build-nextsim-cpu.sh "$@"
+bash /cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/build-nextsim-cpu.sh "$@"
