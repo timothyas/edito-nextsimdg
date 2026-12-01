@@ -14,6 +14,21 @@ The two modules conflict, so load one at a time. Both compile the same clone,
 `$NEXTSIMDG_DIR`, at the commit pinned in `nextsimdg-commit.sh` (see "Pinned source"
 below), into separate build dirs.
 
+## Olivia specifics
+
+- **Partitions:** `small` for CPU jobs (x86_64) and `accel` for GPU jobs (aarch64 GH200).
+  There is no `normal` partition.
+- **Short jobs:** `--qos=devel` allows up to 2 h and at most 2 jobs per user, and usually
+  starts much sooner. A pending job can be moved with `scontrol update jobid=<id> qos=devel`.
+- **Architectures:** login and `small` nodes are x86_64, and `accel` nodes are aarch64. The
+  Tykky Python env (`nextsimdg`) is x86_64 only, so it can't run inside a job on an `accel`
+  node. Run Python pre/post-processing as a separate CPU job, chained with
+  `--dependency=afterok:<id>` if needed. The GPU image is the reverse: it only runs on
+  `accel`.
+- **Python on login nodes:** if `python` isn't found after `module load nextsimdg`, call
+  `/cluster/projects/nn2993k/timith/sw/nextsimdg/bin/python` directly. Keep login-node work
+  light.
+
 ## GPU Environment: `nextsimdg-gpu`
 
 ```bash
@@ -36,16 +51,14 @@ Eigen 3.4.1 in `/opt/eigen` and builds Kokkos 4.7.01 (CUDA + OpenMP + Serial,
 `build-nextsim-gpu.sh`, so editing model code means re-running step 2 below, not
 rebuilding the image.
 
-**Pinned source:** `1c865e6c` on branch `fix/gpus-on-olivia` of the fork
-<https://github.com/timothyas/nextsimdg> (remote `origin`; nextsimhub is `upstream`).
-That's upstream develop `ce574983` (2026-11-26) plus two commits that fix Kokkos-only
-breakage from upstream `a453e41ea`:
-- `60910c32`: `ERA5Atmosphere.cpp` assigned a scalar to `getAutoRW()`, which is a
-  `DeviceModelArray` under Kokkos and has no scalar `operator=`. It now uses
-  `getHostRW()`, which is synced to the device on the next device access.
-- `1c865e6c`: `testERA5Atm` aborted with `Kokkos::Cuda ... device not initialized`
-  because it used doctest's own `main`. It now links `core/test/MainTest.cpp`, which
-  calls `Kokkos::initialize`, as the other physics tests do.
+**Pinned source:** upstream `develop` at `35c658b6` (2026-11-30,
+<https://github.com/nextsimhub/nextsimdg>; remote `upstream`, the fork
+<https://github.com/timothyas/nextsimdg> is `origin`). Upstream `afd502cd` and `eacae606`
+carry the Kokkos fixes we used to keep on the fork's `fix/gpus-on-olivia` branch
+(`getHostRW()` instead of `getAutoRW()` in `ERA5Atmosphere.cpp`, and `testERA5Atm`
+linking `core/test/MainTest.cpp`), so that branch is no longer needed. On 2026-12-01 the
+GPU build passed all 40 tests, and the 10 km forecast matched the old pin within GPU
+run-to-run noise.
 
 No release tag has Kokkos. v0.3.1 (2024-07) and earlier are CPU-only, and Kokkos
 entered the build in `0adc1f59` (2024-04-24).
@@ -126,7 +139,7 @@ The image also doubles as a starting point for the EDITO container.
 
 ```bash
 module load nextsimdg
-python ...                      # anywhere, including login nodes
+python ...                      # anywhere, including login nodes, after loading module
 OMP_NUM_THREADS=16 srun "$NEXTSIMDG_CPU_BUILD/nextsim" --config-file config.cfg   # compute node
 ```
 

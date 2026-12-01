@@ -20,6 +20,16 @@ Expected, these are to be confirmed
 * SI TAC data from the MDS.
 * ARC MFC TOPAZ5 forecasts
 
+## Model notes
+
+* **netCDF forcing file compression.** The model re-reads forcing on the host at
+  every new forcing interval. The 25 km GPU run took
+  19 min with zlib-compressed, chunked ERA5 files, instead of 58 s when uncompressed
+  (see `era5-topaz4-25km/README.md`).
+* **GPU runs are not bit-reproducible.** Two runs with identical inputs differ by up to
+  ~0.2 in sea ice concentration after one day and ~0.6 after ten, about as much as CPU
+  vs GPU. Compare a change against the spread between repeat runs, not against zero.
+
 ## References
 
 * About EDITO: https://www.edito.eu/european-digital-twin-ocean-about/

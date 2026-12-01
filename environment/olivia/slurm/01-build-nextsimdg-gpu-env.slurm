@@ -10,9 +10,9 @@
 #SBATCH --mem=200G
 #SBATCH --gpus-per-node=0
 #SBATCH --export=NONE
-#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/slurm/logs/%x-%j.out
+#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/slurm/logs/%x-%j.out
 #
 # Verification step 1: build the nextsimdg-gpu image (%test runs at the end) and its modulefile.
 set -euo pipefail
 module purge
-bash /cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/build-nextsimdg-gpu-env.sh
+bash /cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/build-nextsimdg-gpu-env.sh

@@ -10,7 +10,7 @@
 #SBATCH --mem=64G
 #SBATCH --gpus-per-node=1
 #SBATCH --export=NONE
-#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsim/environment/olivia/slurm/logs/%x-%j.out
+#SBATCH --output=/cluster/projects/nn2993k/timith/edito-nextsimdg/environment/olivia/slurm/logs/%x-%j.out
 #
 # Verification step 3: GPU visible in the image, then the nextsimdg ctest suite.
 set -euo pipefail
