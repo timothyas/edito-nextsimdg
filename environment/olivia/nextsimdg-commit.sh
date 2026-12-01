@@ -1,11 +1,11 @@
 # Sourced by build-nextsim-gpu.sh and build-nextsim-cpu.sh: the one nextsimdg pin.
 #
-# No release tag has Kokkos support, so we pin a commit: branch fix/gpus-on-olivia of
-# github.com/timothyas/nextsimdg, i.e. upstream develop ce574983 plus the Kokkos fixes
-# for ERA5Atmosphere and testERA5Atm. Set NEXTSIMDG_COMMIT="" to build whatever is
+# No release tag has Kokkos support, so we pin a commit of upstream develop
+# (github.com/nextsimhub/nextsimdg), which includes the Kokkos fixes for ERA5Atmosphere
+# and testERA5Atm. Set NEXTSIMDG_COMMIT="" to build whatever is
 # checked out.
 
-NEXTSIMDG_COMMIT="${NEXTSIMDG_COMMIT-1c865e6c}"
+NEXTSIMDG_COMMIT="${NEXTSIMDG_COMMIT-35c658b6}"
 
 check_nextsimdg_commit() {
     local head pinned
