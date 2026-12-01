@@ -112,3 +112,22 @@ BBM has a Kokkos kernel, so the CPU and GPU runs use the same config.
 | initial ice velocity, damage | 0, 1 | `initMaker` defaults |
 | dynamics, time step | BBM, 15 min | `config_era5_topaz4.cfg.in` |
 | output | daily `hice cice hsnow tsurf u v` | `config_era5_topaz4.cfg.in` |
+
+## GPU performance: compressed vs uncompressed ERA5
+
+The first 25 km GPU runs were slower than the 10 km one. The cause was the ERA5 forcing file: it
+kept the zlib compression and chunking of the CDS download. The model reads
+forcing on the host whenever it enters a new hourly interval, so each read decompresses far more
+data than it needs. `prep_era5.py` now writes the file uncompressed (`drop_encoding()`). Both runs
+below are 10 days from 2010-01-01 on one GH200, with identical forcing values:
+
+| 10-day GPU run | compressed ERA5 (job 3223908) | uncompressed ERA5 (job 3225580) |
+|---|---|---|
+| model wall time | 19 min | **58 s** |
+| mean GPU utilisation | ~2 % | 25 % |
+| peak GPU memory | 795 MiB | 795 MiB |
+| peak host RAM | 1.7 GB | 2.5 GB |
+| ERA5 forcing file | 0.84 GB | 2.6 GB |
+
+GPU runs are not bit-reproducible: two runs with identical inputs differ by up to 0.18 in `cice`
+after one day and 0.6 after ten, about as much as CPU vs GPU.
