@@ -93,6 +93,7 @@ def main():
         .drop_vars(["number", "expver"], errors="ignore")
         .sel(time=slice(first, f"{last:%Y-%m-%d}T23:00"))
         .transpose("time", "latitude", "longitude")
+        .drop_encoding()  # uncompressed: compressed chunks made the GPU run ~20x slower
     )
 
     out = data_dir / f"ERA5_{first:%Y-%m-%d}_{last:%Y-%m-%d}.nc"
